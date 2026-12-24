@@ -14,19 +14,29 @@ api.interceptors.request.use(async (config) => {
   return config;
 });
 
+let isRefreshing = false;
+
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
-    if (error.response?.status === 401) {
+    const url = error.config?.url || "";
+    if (url.startsWith("/auth/")) {
+      return Promise.reject(error);
+    }
+
+    if (error.response?.status === 401 && !isRefreshing) {
       const refresh = await SecureStore.getItemAsync("refresh_token");
       if (refresh) {
+        isRefreshing = true;
         try {
           const { data } = await axios.post(`${BASE_URL}/auth/refresh`, { refresh_token: refresh });
           await SecureStore.setItemAsync("access_token", data.access_token);
           await SecureStore.setItemAsync("refresh_token", data.refresh_token);
           error.config.headers.Authorization = `Bearer ${data.access_token}`;
+          isRefreshing = false;
           return api.request(error.config);
         } catch {
+          isRefreshing = false;
           await SecureStore.deleteItemAsync("access_token");
           await SecureStore.deleteItemAsync("refresh_token");
         }
@@ -45,6 +55,10 @@ export const authApi = {
   login: (email: string, password: string) => api.post("/auth/login", { email, password }),
   refresh: (refresh_token: string) => api.post("/auth/refresh", { refresh_token }),
   me: () => api.get("/auth/me"),
+  forgotPassword: (email: string) => api.post("/auth/forgot-password", { email }),
+  verifyOtp: (email: string, otp: string) => api.post("/auth/verify-otp", { email, otp }),
+  resetPassword: (email: string, otp: string, new_password: string) =>
+    api.post("/auth/reset-password", { email, otp, new_password }),
 };
 
 // --- Businesses ---
@@ -99,4 +113,13 @@ export const reviewApi = {
 // --- Categories ---
 export const categoryApi = {
   list: () => api.get("/categories"),
+};
+
+// --- Subscriptions ---
+export const subscriptionApi = {
+  plans: () => api.get("/subscriptions/plans"),
+  myStatus: () => api.get("/subscriptions/my-status"),
+  startTrial: () => api.post("/subscriptions/start-trial"),
+  submitManualPayment: (data: object) => api.post("/subscriptions/manual-payment", data),
+  myPayments: () => api.get("/subscriptions/my-payments"),
 };

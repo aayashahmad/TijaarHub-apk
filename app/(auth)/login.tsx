@@ -47,6 +47,10 @@ export default function LoginScreen() {
           secureTextEntry
         />
 
+        <TouchableOpacity onPress={() => router.push("/(auth)/forgot-password")} style={{ alignItems: "flex-end", marginBottom: 8 }}>
+          <Text style={{ color: "#16a34a", fontSize: 13 }}>Forgot password?</Text>
+        </TouchableOpacity>
+
         <TouchableOpacity style={[styles.btn, loading && styles.btnDisabled]} onPress={handleLogin} disabled={loading}>
           <Text style={styles.btnText}>{loading ? "Signing in..." : "Sign In"}</Text>
         </TouchableOpacity>
